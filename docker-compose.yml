@@ -1,0 +1,13 @@
+services:
+  freeai-gateway:
+    build: .
+    image: freeai-gateway:latest
+    ports:
+      - "8080:8080"
+    environment:
+      # Required fixed bearer token. Put it in .env or export it before `up`.
+      GATEWAY_API_KEY: ${GATEWAY_API_KEY:?GATEWAY_API_KEY must be set (fixed bearer token)}
+      GATEWAY_LOG_LEVEL: ${GATEWAY_LOG_LEVEL:-info}
+      GATEWAY_PROVIDERS: ${GATEWAY_PROVIDERS:-apisfreellm,aihorde,hfspaces,ovh,vlmrun,kilo,blockrun,uncensored-llm}
+      GATEWAY_ENABLE_LOCAL: ${GATEWAY_ENABLE_LOCAL:-false}
+    restart: unless-stopped

@@ -6,6 +6,7 @@
 # Local environment
 .env
 .env.*
+!.env.example
 
 # Editor / OS noise
 .DS_Store

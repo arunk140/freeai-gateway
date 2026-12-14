@@ -25,6 +25,9 @@ type Gateway struct {
 
 // New builds the gateway and all enabled keyless providers.
 func New(cfg config.Config, logger *Logger, client *http.Client) (*Gateway, error) {
+	if strings.TrimSpace(cfg.APIKey) == "" {
+		return nil, fmt.Errorf("a gateway API key is required (set GATEWAY_API_KEY)")
+	}
 	if logger == nil {
 		logger = NewLogger("info")
 	}

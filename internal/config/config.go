@@ -18,7 +18,7 @@ const DefaultProviders = "apisfreellm,aihorde,hfspaces,ovh,vlmrun,kilo,blockrun,
 // Config holds all runtime settings for the gateway.
 type Config struct {
 	Addr     string
-	APIKey   string // optional inbound bearer key; empty = accept any key
+	APIKey   string // required fixed inbound bearer token
 	LogLevel string
 
 	Providers   []string // enabled provider ids in failover priority order
@@ -62,6 +62,9 @@ func Load() (Config, error) {
 	}
 
 	c.APIKey = strings.TrimSpace(os.Getenv("GATEWAY_API_KEY"))
+	if c.APIKey == "" {
+		return c, fmt.Errorf("GATEWAY_API_KEY is required: set a fixed bearer token for the gateway")
+	}
 	if v := strings.TrimSpace(os.Getenv("GATEWAY_LOG_LEVEL")); v != "" {
 		c.LogLevel = strings.ToLower(v)
 	}

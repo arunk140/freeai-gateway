@@ -88,7 +88,7 @@ func (g *Gateway) serveHTTP(w http.ResponseWriter, r *http.Request) {
 
 func (g *Gateway) authorized(r *http.Request) bool {
 	if g.cfg.APIKey == "" {
-		return true
+		return false
 	}
 	auth := strings.TrimSpace(r.Header.Get("Authorization"))
 	if len(auth) >= 7 && strings.EqualFold(auth[:7], "bearer ") {

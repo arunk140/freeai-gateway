@@ -40,11 +40,7 @@ func main() {
 		IdleTimeout:       120 * time.Second,
 	}
 
-	authNote := "any key accepted"
-	if cfg.APIKey != "" {
-		authNote = "bearer key required"
-	}
-	logger.Infof("freeai-gateway %s listening on %s (%s)", gateway.Version, cfg.Addr, authNote)
+	logger.Infof("freeai-gateway %s listening on %s (fixed bearer token required for /v1/*)", gateway.Version, cfg.Addr)
 	logger.Infof("provider priority: %s", strings.Join(cfg.Providers, " -> "))
 	logger.Infof("OpenAI base URL: http://localhost%s/v1", normPort(cfg.Addr))
 

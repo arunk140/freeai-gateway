@@ -3,8 +3,9 @@ package config
 import "testing"
 
 func TestLoadDefaults(t *testing.T) {
+	t.Setenv("GATEWAY_API_KEY", "test-token")
 	for _, key := range []string{
-		"GATEWAY_ADDR", "PORT", "GATEWAY_API_KEY", "GATEWAY_LOG_LEVEL",
+		"GATEWAY_ADDR", "PORT", "GATEWAY_LOG_LEVEL",
 		"GATEWAY_PROVIDERS", "GATEWAY_ENABLE_LOCAL", "GATEWAY_ATTEMPT_TIMEOUT",
 		"GATEWAY_HEALTH_INTERVAL", "GATEWAY_CIRCUIT_THRESHOLD",
 		"GATEWAY_CIRCUIT_COOLDOWN", "GATEWAY_CIRCUIT_MAX_COOLDOWN",
@@ -23,12 +24,17 @@ func TestLoadDefaults(t *testing.T) {
 	if len(cfg.Providers) != 8 || cfg.Providers[0] != "apisfreellm" || cfg.Providers[7] != "uncensored-llm" {
 		t.Fatalf("providers = %#v", cfg.Providers)
 	}
+	if cfg.APIKey != "test-token" {
+		t.Fatalf("api key = %q", cfg.APIKey)
+	}
 	if cfg.AIHordeKey != "0000000000" || cfg.CircuitThreshold != 2 {
 		t.Fatalf("defaults = %#v", cfg)
 	}
 }
 
 func TestLoadOverridesAndLocalProviders(t *testing.T) {
+	t.Setenv("GATEWAY_API_KEY", "test-token")
+	t.Setenv("GATEWAY_ADDR", "")
 	t.Setenv("PORT", "9999")
 	t.Setenv("GATEWAY_PROVIDERS", " apisfreellm , ovh,apisfreellm ")
 	t.Setenv("GATEWAY_ENABLE_LOCAL", "true")
@@ -60,7 +66,15 @@ func TestLoadOverridesAndLocalProviders(t *testing.T) {
 	}
 }
 
+func TestLoadRequiresAPIKey(t *testing.T) {
+	t.Setenv("GATEWAY_API_KEY", "")
+	if _, err := Load(); err == nil {
+		t.Fatal("expected error when GATEWAY_API_KEY is missing")
+	}
+}
+
 func TestLoadRejectsBadValues(t *testing.T) {
+	t.Setenv("GATEWAY_API_KEY", "test-token")
 	t.Setenv("GATEWAY_CIRCUIT_THRESHOLD", "nope")
 	if _, err := Load(); err == nil {
 		t.Fatal("expected error")

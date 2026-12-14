@@ -17,6 +17,7 @@ import (
 
 func testGateway(providers ...Provider) *Gateway {
 	cfg := config.Config{
+		APIKey:             "test-token",
 		ChatBodyLimit:      1 << 20,
 		CircuitThreshold:   1,
 		CircuitCooldown:    time.Minute,
@@ -141,6 +142,16 @@ func (f *fakeProvider) streams() []string {
 func doChat(t *testing.T, g *Gateway, body string) *httptest.ResponseRecorder {
 	t.Helper()
 	req := httptest.NewRequest(http.MethodPost, "/v1/chat/completions", strings.NewReader(body))
+	req.Header.Set("Authorization", "Bearer test-token")
+	rec := httptest.NewRecorder()
+	g.Handler().ServeHTTP(rec, req)
+	return rec
+}
+
+func doGet(t *testing.T, g *Gateway, path string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodGet, path, nil)
+	req.Header.Set("Authorization", "Bearer test-token")
 	rec := httptest.NewRecorder()
 	g.Handler().ServeHTTP(rec, req)
 	return rec
@@ -364,8 +375,7 @@ func TestModelsAndStatusEndpoints(t *testing.T) {
 	b := newFakeProvider("b", "b-default")
 	g := testGateway(a, b)
 
-	rec := httptest.NewRecorder()
-	g.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/models", nil))
+	rec := doGet(t, g, "/v1/models")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("models status = %d", rec.Code)
 	}
@@ -381,20 +391,17 @@ func TestModelsAndStatusEndpoints(t *testing.T) {
 		}
 	}
 
-	rec = httptest.NewRecorder()
-	g.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/models/a-extra", nil))
+	rec = doGet(t, g, "/v1/models/a-extra")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("model retrieve status = %d", rec.Code)
 	}
 
-	rec = httptest.NewRecorder()
-	g.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/models/nope", nil))
+	rec = doGet(t, g, "/v1/models/nope")
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("unknown model status = %d", rec.Code)
 	}
 
-	rec = httptest.NewRecorder()
-	g.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/status", nil))
+	rec = doGet(t, g, "/v1/status")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status endpoint = %d", rec.Code)
 	}
@@ -429,5 +436,11 @@ func TestValidationAndAuth(t *testing.T) {
 	g.Handler().ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("authenticated status = %d, body=%s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestGatewayRequiresAPIKey(t *testing.T) {
+	if _, err := New(config.Config{APIKey: ""}, NewLogger("error"), nil); err == nil {
+		t.Fatal("expected error when APIKey is empty")
 	}
 }

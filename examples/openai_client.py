@@ -7,8 +7,8 @@
     python examples/openai_client.py --model "hf/Jamesb040/Uncensored-Text-Hermes-3-Llama-3.2-3B"
 
 Environment:
+    GATEWAY_KEY   required fixed bearer token (GATEWAY_API_KEY also accepted)
     GATEWAY_URL   default http://localhost:8080/v1
-    GATEWAY_KEY   default "none" (ignored unless the gateway sets GATEWAY_API_KEY)
 """
 
 from __future__ import annotations
@@ -36,9 +36,13 @@ def main() -> None:
     )
     args = parser.parse_args()
 
+    api_key = os.environ.get("GATEWAY_KEY") or os.environ.get("GATEWAY_API_KEY")
+    if not api_key:
+        sys.exit("Set GATEWAY_KEY (the gateway's fixed bearer token) first.")
+
     client = OpenAI(
         base_url=os.environ.get("GATEWAY_URL", "http://localhost:8080/v1"),
-        api_key=os.environ.get("GATEWAY_KEY", "none"),
+        api_key=api_key,
     )
 
     models = client.models.list()

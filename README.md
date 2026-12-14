@@ -33,16 +33,22 @@ Requirements: Go 1.23+.
 ```bash
 git clone <this repo> freeai-gateway   # or use this directory
 cd freeai-gateway
-make run                               # go run ./cmd/gateway
+export GATEWAY_API_KEY="$(openssl rand -hex 32)"   # fixed bearer token
+make run                                          # go run ./cmd/gateway
 ```
 
-The gateway listens on `:8080`. It accepts any `api_key` value by default
-(openai SDKs require a non-empty one). Use it exactly like OpenAI:
+The gateway listens on `:8080` and **requires that fixed bearer token on every
+`/v1/*` request**. It will not start without `GATEWAY_API_KEY`. Use it exactly
+like OpenAI:
 
 ```python
+import os
 from openai import OpenAI
 
-client = OpenAI(base_url="http://localhost:8080/v1", api_key="none")
+client = OpenAI(
+    base_url="http://localhost:8080/v1",
+    api_key=os.environ["GATEWAY_API_KEY"],
+)
 
 reply = client.chat.completions.create(
     model="auto",                       # gateway alias = failover chain
@@ -65,11 +71,36 @@ Or with curl:
 
 ```bash
 curl http://localhost:8080/v1/chat/completions \
+  -H "Authorization: Bearer $GATEWAY_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"model":"auto","messages":[{"role":"user","content":"Hello!"}]}'
 ```
 
 Full runnable example: [`examples/openai_client.py`](examples/openai_client.py).
+
+## Docker
+
+The image is a small multi-stage build running as a non-root user. The token is
+**not** baked into the image; pass it at runtime:
+
+```bash
+docker build -t freeai-gateway .
+docker run --rm -p 8080:8080 \
+  -e GATEWAY_API_KEY="$(openssl rand -hex 32)" \
+  freeai-gateway
+```
+
+Or use Compose:
+
+```bash
+cp .env.example .env
+# edit .env and set a long random GATEWAY_API_KEY
+docker compose up --build
+```
+
+`/healthz` stays unauthenticated so the container healthcheck can reach it;
+everything under `/v1/` requires the bearer token. If you omit
+`GATEWAY_API_KEY`, the container exits with a clear configuration error.
 
 ## Endpoints
 
@@ -83,7 +114,8 @@ Full runnable example: [`examples/openai_client.py`](examples/openai_client.py).
 | `GET` | `/` | Service info JSON |
 | `OPTIONS` | any | CORS preflight |
 
-Non-streaming responses are clean OpenAI JSON. The gateway strips promotional
+All `/v1/*` endpoints require `Authorization: Bearer <GATEWAY_API_KEY>`.
+`/`, `/healthz` and CORS preflights are unauthenticated. Non-streaming responses are clean OpenAI JSON. The gateway strips promotional
 fields some upstreams inject (for example `related_apis` from APIsFreeLLM) and
 adds a non-standard `x_gateway` object with the provider, served model, attempt
 count, failover flag and latency. The same information is exposed in
@@ -184,7 +216,7 @@ All settings are environment variables:
 | `GATEWAY_ADDR` | `:8080` | Listen address (`PORT` is used if `GATEWAY_ADDR` is unset) |
 | `GATEWAY_PROVIDERS` | built-in 8-provider order | Comma-separated provider IDs **in priority order**; only these are enabled |
 | `GATEWAY_ENABLE_LOCAL` | `false` | Append `ollama,lmstudio` to the provider list |
-| `GATEWAY_API_KEY` | empty | Optional inbound bearer key. If set, `/v1/*` requires `Authorization: Bearer <key>` |
+| `GATEWAY_API_KEY` | **required** | Fixed bearer token. `/v1/*` requires `Authorization: Bearer <key>`; the gateway refuses to start without it |
 | `GATEWAY_ATTEMPT_TIMEOUT` | per-provider | Override all per-attempt timeouts (e.g. `45s`); for streams this is the first-token timeout |
 | `GATEWAY_HEALTH_INTERVAL` | `60s` | Background `/models` probe interval; `0` disables periodic probing (startup probe still runs) |
 | `GATEWAY_CIRCUIT_THRESHOLD` | `2` | Consecutive chat failures before a circuit opens (health-probe failures open immediately) |
@@ -198,20 +230,23 @@ All settings are environment variables:
 Examples:
 
 ```bash
+export GATEWAY_API_KEY="$(openssl rand -hex 32)"   # required for all runs
+
 # Put the uncensored providers first, no generic fallbacks
 GATEWAY_PROVIDERS=apisfreellm,aihorde,hfspaces ./bin/freeai-gateway
 
 # Include local Ollama at the end of the fallback chain
 GATEWAY_ENABLE_LOCAL=true OLLAMA_MODEL=dolphin3 ./bin/freeai-gateway
 
-# Protect a publicly exposed gateway
-GATEWAY_API_KEY=change-me ./bin/freeai-gateway
+# Rotate the fixed client token by restarting with a new value
+GATEWAY_API_KEY="$(openssl rand -hex 32)" ./bin/freeai-gateway
 ```
 
 ## Debugging
 
 ```bash
-curl -s localhost:8080/v1/status | python3 -m json.tool
+curl -s -H "Authorization: Bearer $GATEWAY_API_KEY" \
+  localhost:8080/v1/status | python3 -m json.tool
 ```
 
 shows each provider's priority, circuit state (`closed` / `open` / `half-open`),
@@ -225,7 +260,8 @@ Prompts and completions are never logged.
 make test     # go test ./...
 make vet      # go vet ./...
 make build    # bin/freeai-gateway
-make run
+GATEWAY_API_KEY="$(openssl rand -hex 32)" make run
+make docker   # docker build -t freeai-gateway:latest .
 ```
 
 Project layout:
@@ -265,8 +301,10 @@ and argument order/types) to `defaultGradioSpaces()`.
   content as 18+.
 - The upstreams may return refusals or content you dislike; the gateway does not
   judge or filter content, it only retries technical failures.
-- **This gateway is unauthenticated by default.** If you expose it publicly,
-  set `GATEWAY_API_KEY` and put it behind a reverse proxy / rate limit.
+- **A fixed bearer token is mandatory.** Every `/v1/*` call must send
+  `Authorization: Bearer <GATEWAY_API_KEY>`. Treat the token as a secret; rotate
+  it by changing the environment variable and restarting. Put a reverse proxy /
+  rate limit in front if the gateway is exposed to the internet.
 - Not affiliated with any provider or with the awesome-list maintainers.
 
 ## License

@@ -154,8 +154,9 @@ For each `POST /v1/chat/completions`:
 | OPTIONS | any | CORS preflight |
 
 OpenAI error shape: `{"error":{"message","type","param","code"}}`.
-Optional inbound auth: if `GATEWAY_API_KEY` is set, require
-`Authorization: Bearer <key>` on `/v1/*` (otherwise any/`none` key is accepted).
+Inbound auth: a fixed bearer token is mandatory. `GATEWAY_API_KEY` must be set
+at startup and every `/v1/*` request must send `Authorization: Bearer <key>`.
+`/healthz` stays public for container health checks.
 
 ## Configuration (env)
 
@@ -164,7 +165,7 @@ Optional inbound auth: if `GATEWAY_API_KEY` is set, require
 | `GATEWAY_ADDR` | `:8080` | listen address (`PORT` honoured if set) |
 | `GATEWAY_PROVIDERS` | built-in order | comma-separated provider ids, in priority order |
 | `GATEWAY_ENABLE_LOCAL` | `false` | append `ollama,lmstudio` |
-| `GATEWAY_API_KEY` | empty | optional inbound bearer key |
+| `GATEWAY_API_KEY` | **required** | fixed inbound bearer token |
 | `GATEWAY_ATTEMPT_TIMEOUT` | per-provider | override all attempt timeouts (Go duration) |
 | `GATEWAY_HEALTH_INTERVAL` | `60s` | background probe interval (0 disables) |
 | `GATEWAY_CIRCUIT_THRESHOLD` | `2` | failures before opening circuit |
@@ -188,6 +189,8 @@ Optional inbound auth: if `GATEWAY_API_KEY` is set, require
   - Gradio adapter (fake call + SSE endpoints)
   - `/v1/models` aggregation, `/v1/status`, optional auth, validation errors
 - `go vet ./...`, `go test ./...`, `go build ./...`
+- Multi-stage Dockerfile (non-root runtime) + Compose example; container build
+  and token enforcement tested with Docker
 - Live smoke test against real providers with curl and the Python `openai`
   library (if installed; otherwise via HTTP check) including forced failover by
   disabling the first provider via `GATEWAY_PROVIDERS`.
