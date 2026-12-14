@@ -56,6 +56,14 @@ reply = client.chat.completions.create(
 )
 print(reply.choices[0].message.content)
 
+# Legacy text completions are also available
+legacy = client.completions.create(
+    model="auto",
+    prompt="Once upon a time",
+    max_tokens=64,
+)
+print(legacy.choices[0].text)
+
 # Streaming works too
 stream = client.chat.completions.create(
     model="auto",
@@ -113,6 +121,7 @@ everything under `/v1/` requires the bearer token. If you omit
 | Method | Path | Description |
 |---|---|---|
 | `POST` | `/v1/chat/completions` | OpenAI chat completions, streaming and non-streaming |
+| `POST` | `/v1/completions` | Legacy OpenAI text completions, emulated via chat completions and the same failover chain |
 | `GET` | `/v1/models` | Aggregated model catalog (`auto` + every provider model) |
 | `GET` | `/v1/models/{id}` | Retrieve one model (OpenAI SDK `models.retrieve`) |
 | `GET` | `/v1/status` | Provider health, circuit state, counters, last errors |
@@ -120,7 +129,11 @@ everything under `/v1/` requires the bearer token. If you omit
 | `GET` | `/` | Service info JSON |
 | `OPTIONS` | any | CORS preflight |
 
-All `/v1/*` endpoints require `Authorization: Bearer <GATEWAY_API_KEY>`.
+Legacy `/v1/completions` accepts a single string prompt (or an array with one
+string), `stream`, `n`, `max_tokens`, sampling parameters and `stop`. Prompt
+token arrays, multiple prompts, `suffix` and `echo` are not supported; use chat
+completions for those features. All `/v1/*` endpoints require
+`Authorization: Bearer <GATEWAY_API_KEY>`.
 `/`, `/healthz` and CORS preflights are unauthenticated. Non-streaming responses are clean OpenAI JSON. The gateway strips promotional
 fields some upstreams inject (for example `related_apis` from APIsFreeLLM) and
 adds a non-standard `x_gateway` object with the provider, served model, attempt

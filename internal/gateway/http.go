@@ -64,6 +64,12 @@ func (g *Gateway) serveHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		g.handleChat(w, r)
+	case path == "/v1/completions":
+		if r.Method != http.MethodPost {
+			methodNotAllowed(w, http.MethodPost)
+			return
+		}
+		g.handleCompletions(w, r)
 	case path == "/v1/models":
 		if r.Method != http.MethodGet {
 			methodNotAllowed(w, http.MethodGet)
@@ -109,6 +115,7 @@ func (g *Gateway) handleRoot(w http.ResponseWriter, r *http.Request) {
 		"openai_base_url": base,
 		"endpoints": []string{
 			"POST /v1/chat/completions",
+			"POST /v1/completions",
 			"GET /v1/models",
 			"GET /v1/models/{id}",
 			"GET /v1/status",

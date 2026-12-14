@@ -146,6 +146,7 @@ For each `POST /v1/chat/completions`:
 | Method | Path | Purpose |
 |---|---|---|
 | POST | `/v1/chat/completions` | OpenAI chat completions (stream + non-stream, failover) |
+| POST | `/v1/completions` | Legacy text completions, emulated via chat completions (single string prompt) |
 | GET | `/v1/models` | Aggregated model catalog (live cache + static fallback + `auto`) |
 | GET | `/v1/models/{id}` | Retrieve one model (OpenAI SDK compatibility) |
 | GET | `/v1/status` | Provider health, breaker state, counters, last errors |
