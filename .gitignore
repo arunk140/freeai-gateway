@@ -1,0 +1,12 @@
+# Build output
+/bin/
+/gateway
+/freeai-gateway
+
+# Local environment
+.env
+.env.*
+
+# Editor / OS noise
+.DS_Store
+*.swp
