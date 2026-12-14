@@ -90,13 +90,19 @@ docker run --rm -p 8080:8080 \
   freeai-gateway
 ```
 
-Or use Compose:
+Or use Compose, which reads all settings from `.env`:
 
 ```bash
 cp .env.example .env
-# edit .env and set a long random GATEWAY_API_KEY
-docker compose up --build
+# edit .env: set GATEWAY_API_KEY and HOST_PORT (pick any free host port)
+docker compose up -d --build
+docker compose port freeai-gateway 8080   # show the selected host port
 ```
+
+`HOST_PORT` is only the host side; the container always listens on `8080`.
+The service uses `restart: unless-stopped`, so it comes back after a reboot or
+crash unless you explicitly stop it. Compose passes `.env` into the container
+with `env_file`, and Docker Compose itself reads it for `${HOST_PORT}`.
 
 `/healthz` stays unauthenticated so the container healthcheck can reach it;
 everything under `/v1/` requires the bearer token. If you omit
